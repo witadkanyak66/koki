@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AGI Students</title>
+
+  <!-- Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;800&display=swap" rel="stylesheet">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin>
+
+  <style>
+    :root{
+      --bg:#fff7f2; --bg2:#fdf3ea; --card:#fff; --text:#2b2b2f; --muted:#6f6f78;
+      --border:#ececf1; --primary:#e85a70; --primary-soft:#ffe3e8; --shadow:0 12px 30px rgba(0,0,0,.08); --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:'Sarabun',system-ui,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(900px 420px at 10% 10%,var(--bg2),var(--bg));color:var(--text)}
+
+    /* nav */
+    .navbar{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.6);backdrop-filter:blur(8px);
+      border-bottom:1px solid var(--border);display:flex;gap:18px;align-items:center;justify-content:center;height:64px}
+    .nav-tabs{display:flex;gap:18px;list-style:none;padding:0;margin:0}
+    .nav-tabs a{padding:8px 14px;border-radius:999px;color:#666;text-decoration:none}
+    .nav-tabs .active a{background:var(--primary);color:#fff}
+
+    /* wrapper */
+    .wrap{max-width:1150px;margin:26px auto;padding:0 16px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow);padding:22px}
+    h1{margin:0 0 14px;text-align:center;color:var(--primary)}
+    .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+    select,button{font-family:inherit}
+    select{padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:#fff;min-width:180px}
+    button.primary{background:var(--primary);color:#fff;border:none;border-radius:12px;padding:10px 16px;cursor:pointer}
+    button.primary:hover{opacity:.92}
+    hr{border:none;height:1px;background:var(--border);margin:18px 0}
+    .hint{color:var(--muted);text-align:center}
+
+    /* results + map */
+    .results-wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}
+    .list{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:520px;overflow:auto;padding-right:4px}
+    .item{border:1px solid var(--border);border-radius:14px;padding:10px 12px;cursor:pointer;background:#fff}
+    .item:hover{background:var(--primary-soft);border-color:#f6c3ce}
+    .item b{color:#333}
+    .map-box{height:520px;border:1px solid var(--border);border-radius:16px;overflow:hidden}
+    #map{height:100%;width:100%}
+
+    @media (max-width:980px){
+      .results-wrap{grid-template-columns:1fr}
+      .map-box{height:380px}
+      .list{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <header class="navbar">
+    <ul class="nav-tabs" id="top-tabs">
+      <li class="tab"><a href="portal.html">HOME</a></li>
+      <li class="tab"><a href="index.html">GIS Map</a></li>
+      <li class="tab active"><a href="students.html">AGI Students</a></li>
+    </ul>
+  </header>
+
+  <main class="wrap">
+    <div class="card">
+      <h1>ข้อมูลนักศึกษา AGI</h1>
+      <div class="row">
+        <select id="faculty"><option value="">-- คณะ --</option></select>
+        <select id="major"><option value="">-- สาขา --</option></select>
+        <select id="year">
+          <option value="">-- ชั้นปี --</option>
+          <option value="ปี 1">ปี 1</option><option value="ปี 2">ปี 2</option>
+          <option value="ปี 3">ปี 3</option><option value="ปี 4">ปี 4</option>
+        </select>
+        <button id="btnSearch" class="primary">ค้นหา</button>
+      </div>
+
+      <hr>
+      <div id="msg" class="hint">เลือกตัวกรองแล้วกด “ค้นหา”</div>
+
+      <!-- รายชื่อ + แผนที่ -->
+      <div class="results-wrap">
+        <div id="results" class="list"></div>
+        <div class="map-box"><div id="map"></div></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Libs -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin></script>
+
+  <script>
+    // ---------- Helper: robust JSON fetch ----------
+    async function safeFetchJSON(url){
+      const withNoCache = url + (url.includes('?') ? '&' : '?') + '_=' + Date.now();
+      const res = await fetch(withNoCache, { cache: 'no-store' });
+      const raw = await res.text();
+      if (!res.ok) {
+        console.error('HTTP error', res.status, res.statusText, raw);
+        throw new Error('HTTP ' + res.status + ' ' + res.statusText);
+      }
+      try{ return JSON.parse(raw); }
+      catch(_){
+        const first = raw.indexOf('{'); const last = raw.lastIndexOf('}');
+        if (first !== -1 && last !== -1 && last > first) {
+          const maybe = raw.slice(first, last+1);
+          try { return JSON.parse(maybe); } catch(e2){
+            console.error('Parse failed on substring:', e2, maybe);
+          }
+        }
+        console.error('Raw response (cannot parse JSON):\n', raw);
+        throw new Error('Invalid JSON: ' + (raw.slice(0,120) + (raw.length>120?'…':'')));
+      }
+    }
+
+    // ---------- DOM ----------
+    const elFaculty = document.getElementById('faculty');
+    const elMajor   = document.getElementById('major');
+    const elYear    = document.getElementById('year');
+    const elMsg     = document.getElementById('msg');
+    const elResults = document.getElementById('results');
+    const btnSearch = document.getElementById('btnSearch');
+
+    // ---------- Map ----------
+    const defaultCenter = [16.744, 100.191];
+    const map = L.map('map').setView(defaultCenter, 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OSM' }).addTo(map);
+    const markerLayer = L.featureGroup().addTo(map);
+
+    let currentRows = []; // เก็บผลลัพธ์ล่าสุด เพื่อคลิกจากลิสต์ไปหาหมุด
+
+    // ---------- Dropdown initial load ----------
+    (async function init(){
+      try{
+        const data = await safeFetchJSON('agi/students.php');
+        const items = Array.isArray(data?.items) ? data.items : [];
+        fillDropdowns(items);
+        elMsg.textContent = 'เลือกตัวกรองแล้วกด “ค้นหา”';
+      }catch(err){
+        elMsg.textContent = 'ไม่สามารถโหลดข้อมูลนักศึกษาได้ (' + err.message + ')';
+      }
+    })();
+
+    function fillDropdowns(items){
+      // faculty
+      const faculties = [...new Set(items.map(x => (x.faculty||'').trim()).filter(Boolean))].sort();
+      elFaculty.innerHTML = '<option value="">-- คณะ --</option>' + faculties.map(f=>`<option>${escapeHtml(f)}</option>`).join('');
+      // major map by faculty
+      const majorMap = {};
+      items.forEach(it=>{
+        const f=(it.faculty||'').trim(), m=(it.curriculum||'').trim();
+        if (!f||!m) return;
+        (majorMap[f] ||= new Set()).add(m);
+      });
+      elFaculty.addEventListener('change', ()=>{
+        const f = elFaculty.value;
+        const majors = [...(majorMap[f]||[])].sort();
+        elMajor.innerHTML = '<option value="">-- สาขา --</option>' + majors.map(m=>`<option>${escapeHtml(m)}</option>`).join('');
+      });
+    }
+
+    // ---------- Search ----------
+  
+    btnSearch.addEventListener('click', async ()=>{
+      const f = elFaculty.value.trim();
+      const m = elMajor.value.trim();
+      const y = elYear.value.trim();
+      if (!f || !m || !y){
+        elMsg.textContent = 'กรุณาเลือก “คณะ / สาขา / ชั้นปี” ให้ครบก่อนค้นหา';
+        elResults.innerHTML = ''; markerLayer.clearLayers(); map.setView(defaultCenter, 11);
+        return;
+      }
+      btnSearch.disabled = true; btnSearch.textContent = 'กำลังค้นหา…';
+      elMsg.textContent = 'กำลังดึงข้อมูล…';
+      elResults.innerHTML = '';
+      markerLayer.clearLayers();
+      try{
+        const url = `agi/students.php?faculty=${encodeURIComponent(f)}&curriculum=${encodeURIComponent(m)}&years=${encodeURIComponent(y)}`;
+        const data = await safeFetchJSON(url);
+        const rows = Array.isArray(data?.items) ? data.items : [];
+        if (!rows.length){
+          elMsg.textContent = 'ไม่พบข้อมูลตรงตามเงื่อนไข';
+          map.setView(defaultCenter, 11);
+          return;
+        }
+        currentRows = rows;
+        renderList(rows);
+        renderMap(rows);
+        elMsg.textContent = `พบ ${rows.length.toLocaleString()} รายการ`;
+      }catch(err){
+        elMsg.textContent = 'ค้นหาไม่สำเร็จ: ' + err.message;
+        console.error(err);
+      }finally{
+        btnSearch.disabled = false; btnSearch.textContent = 'ค้นหา';
+      }
+    });
+
+    // ---------- Renderers ----------
+    function renderList(rows){
+      elResults.innerHTML = rows.map((r,i)=>{
+        const name = escapeHtml(r.s_name || r.name || '-');
+        const fac  = escapeHtml(r.faculty || '-');
+        const cur  = escapeHtml(r.curriculum || '-');
+        const y    = escapeHtml(r.years || r.year || '');
+        const lat  = toNum(r.lat || r.latitude);
+        const lon  = toNum(r.long || r.lon || r.lng || r.longitude);
+        const loc  = (isFinite(lat)&&isFinite(lon)) ? `${lat.toFixed(5)}, ${lon.toFixed(5)}` : 'ไม่มีพิกัด';
+        return `<div class="item" data-idx="${i}">
+          <b>${name}</b><br>
+          <span style="color:#777">${fac} — ${cur} ${y?`— ${y}`:''}</span><br>
+          <small style="color:#999">พิกัด: ${loc}</small>
+        </div>`;
+      }).join('');
+
+      // ผูกคลิกรายการ -> โฟกัสหมุด
+      elResults.querySelectorAll('.item').forEach(el=>{
+        el.addEventListener('click', ()=>{
+          const idx = +el.getAttribute('data-idx');
+          const m = currentRows[idx]?.__marker;
+          if (m){ map.flyTo(m.getLatLng(), 15, {duration:.6}); setTimeout(()=>m.openPopup(), 650); }
+        });
+      });
+    }
+
+    function renderMap(rows){
+      markerLayer.clearLayers();
+      const pts = [];
+      rows.forEach((r, i)=>{
+        const lat = toNum(r.lat || r.latitude);
+        const lon = toNum(r.long || r.lon || r.lng || r.longitude);
+        if (!isFinite(lat) || !isFinite(lon)) return;
+
+        const html = `<b>${escapeHtml(r.s_name || r.name || '-')}</b><br>
+          ${escapeHtml(r.faculty||'-')} — ${escapeHtml(r.curriculum||'-')}
+          ${r.years?` — ${escapeHtml(r.years)}`:''}<br>
+          <small>${lat.toFixed(5)}, ${lon.toFixed(5)}</small>`;
+
+        const mk = L.marker([lat,lon]).bindPopup(html).addTo(markerLayer);
+        currentRows[i].__marker = mk;
+        pts.push([lat,lon]);
+      });
+
+      if (pts.length){
+        map.fitBounds(markerLayer.getBounds(), { padding:[28,28] });
+      }else{
+        map.setView(defaultCenter, 11);
+      }
+    }
+
+    // ---------- Utils ----------
+    function escapeHtml(str){ return String(str).replace(/[&<>"']/g, s=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s])); }
+    function toNum(v){ const n = parseFloat(v); return Number.isFinite(n)?n:NaN; }
+    
+  </script>
+</body>
+</html>

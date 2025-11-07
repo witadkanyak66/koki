@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ล็อกอิน - AGI Web Portal</title>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Sarabun', sans-serif;
+      background: url('พื้นหลัง ท้องฟ้า.png') no-repeat center center fixed; 
+      background-size: cover; /* ทำให้ภาพพื้นหลังเต็มหน้าจอ */
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      background-color: rgba(0, 0, 0, 0.5); /* คลุมด้วยสีดำโปร่งแสง */
+    }
+
+    .login-container {
+      background: rgba(255, 255, 255, 0.8); /* ใช้พื้นหลังโปร่งแสง */
+      backdrop-filter: blur(10px); /* เพิ่มเบลอให้กับพื้นหลัง */
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+      width: 350px;
+      text-align: center;
+    }
+
+    .login-container h2 {
+      font-size: 24px;
+      margin-bottom: 20px;
+      color: #333;
+    }
+
+    .login-container img {
+      max-width: 80px;
+      margin-bottom: 20px;
+    }
+
+    .input-group {
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      padding: 10px;
+      border-radius: 8px;
+      background-color: #fff;
+      border: 1px solid #ddd;
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+
+    .input-group input:focus {
+      outline: none;
+      border: 1px solid #e85a70;
+    }
+
+    .input-group i {
+      margin-left: 10px;
+      color: #ddd;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      background-color: #e85a70;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    button:hover {
+      background-color: #c8505a;
+    }
+
+    .error {
+      color: red;
+      text-align: center;
+      display: none;
+      margin-bottom: 10px;
+    }
+
+  </style>
+</head>
+<body>
+
+  <div class="login-container">
+    <img src="logo.png" alt="AGI Logo">
+    <h2>เข้าสู่ระบบ</h2>
+    
+    <div id="err" class="error">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</div>
+
+    <form id="login-form">
+      <div class="input-group">
+        <input type="text" id="username" placeholder="ชื่อผู้ใช้" required>
+        <i class="fas fa-user"></i>
+      </div>
+
+      <div class="input-group">
+        <input type="password" id="password" placeholder="รหัสผ่าน" required>
+        <i class="fas fa-eye" id="togglePassword"></i>
+      </div>
+
+      <button type="submit">เข้าสู่ระบบ</button>
+    </form>
+  </div>
+
+  <script>
+    // Show/hide password functionality
+    document.getElementById('togglePassword').addEventListener('click', function() {
+      const passwordField = document.getElementById('password');
+      const type = passwordField.type === 'password' ? 'text' : 'password';
+      passwordField.type = type;
+    });
+
+    // เมื่อฟอร์มส่งข้อมูล
+    document.getElementById('login-form').addEventListener('submit', async function(e){
+      e.preventDefault();  // ป้องกันการรีเฟรชหน้าเว็บ
+
+      const err = document.getElementById('err');
+      const btn = document.querySelector('button');
+      err.style.display = 'none'; // ซ่อนข้อความผิดพลาด
+
+      // ดึงค่าจากฟอร์ม
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+
+      // ตรวจสอบว่าผู้ใช้กรอกข้อมูลครบหรือไม่
+      if (!username || !password) {
+        err.textContent = 'กรุณากรอกชื่อผู้ใช้และรหัสผ่านให้ครบถ้วน';
+        err.style.display = 'block';
+        return;
+      }
+
+      // ปิดปุ่มขณะกำลังส่งคำขอล็อกอิน
+      btn.disabled = true;
+      btn.textContent = 'กำลังเข้าสู่ระบบ...';
+
+      try {
+        // ส่งข้อมูลไปที่เซิร์ฟเวอร์
+        const res = await fetch('login.php', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ username, password })
+        });
+
+        const data = await res.json();
+        if (!data.ok) {
+          throw new Error(data.error || 'เข้าสู่ระบบไม่สำเร็จ');
+        }
+
+        // ถ้าล็อกอินสำเร็จ
+        window.location.href = 'portal.html';  // ไปที่หน้า portal.html
+      } catch (ex) {
+
+        // ถ้ามีข้อผิดพลาด
+        err.textContent = ex.message || 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ';
+        err.style.display = 'block';
+        
+      } finally {
+        // รีเซ็ตปุ่ม
+        btn.disabled = false;
+        btn.textContent = 'เข้าสู่ระบบ';
+      }
+    });
+  </script>
+
+</body>
+</html>

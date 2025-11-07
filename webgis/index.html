@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AGI Web Portal — แผนที่</title>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin/>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <!-- Navbar -->
+  <!-- Navbar -->
+<header class="navbar">
+  <div class="brand">
+    <img src="logo.png" alt="" style="height: 80px; width: auto;">
+  </div>
+  <ul class="nav-tabs" id="top-tabs">
+    <li class="tab"><a href="portal.html">HOME</a></li>
+    <li class="tab"><a href="index.html">GIS Map</a></li>
+    <li class="tab"><a href="students.html">AGI</a></li>
+  </ul>
+</header>
+
+
+  <!-- Controls row -->
+  <div class="controls-row">
+    <!-- Overlays -->
+    <div class="dd" id="dd-overlays">
+      <button class="dd-toggle">ชั้นข้อมูล</button>
+      <div class="dd-menu">
+        <div class="dd-head">เลือกชั้นข้อมูล</div>
+        <div class="chklist" id="overlay-list"></div>
+      </div>
+    </div>
+
+    <!-- Trash -->
+    <div class="dd" id="dd-trash">
+      <button class="dd-toggle">จุดทิ้งขยะ</button>
+      <div class="dd-menu" style="min-width:360px">
+        <div class="dd-head">จุดทิ้งขยะ (พิษณุโลก) <span id="trash-count" class="badge">0 จุด</span></div>
+        <input id="trash-search" class="input small" type="text" placeholder="ค้นหา ชื่อ/หมายเหตุ..." style="margin-bottom:10px"/>
+        <div class="field"><label>อำเภอ</label><div class="chklist" id="f-districts"></div></div>
+        <div class="field"><label>ประเภท</label><div class="chklist" id="f-types"></div></div>
+        <div class="field"><label>สถานะ</label><div class="chklist" id="f-status"></div></div>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px">
+          <button id="trash-clear" class="btn tiny">ล้างตัวกรอง</button>
+          <button id="trash-zoom" class="btn tiny primary">ซูมผลลัพธ์</button>
+        </div>
+      </div>
+    </div>
+
+  
+    <!-- Base -->
+    <div class="dd" id="dd-base">
+      <button class="dd-toggle white">พื้นหลัง</button>
+      <div class="dd-menu">
+        <div class="dd-head">พื้นหลังแผนที่</div>
+        <select id="base-select" class="select small" style="width:100%">
+          <option value="EsriImg">Esri Imagery</option>
+          <option value="Google">Google Roads</option>
+          <option value="OSM">OpenStreetMap</option>
+          <option value="EsriSt">Esri Street</option>
+          <option value="Stadia">Stamen Toner</option>
+          <option value="Topo">OpenTopoMap</option>
+        </select>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px">
+          <button id="btn-reset-view" class="btn tiny">รีเซ็ตมุมมอง</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map -->
+  <main class="map-wrap"><div id="map"></div></main>
+
+  <footer>© 2025 AGI Web Portal — แผนที่</footer>
+
+  <!-- Libs -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-ajax/2.1.0/leaflet.ajax.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <!-- App -->
+  <script src="app.js"></script>
+</body>
+</html>
